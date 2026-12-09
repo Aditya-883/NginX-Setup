@@ -1,0 +1,40 @@
+services:
+  nginx-edge:
+    image: nginx:1.27-alpine
+    container_name: nginx-edge
+    ports:
+      - "80:80"
+      - "443:443"
+    env_file:
+      - .env
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./snippets:/etc/nginx/snippets:ro
+      - ./templates:/etc/nginx/templates:ro
+      - ./certs:/etc/nginx/certs:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --no-check-certificate -O /dev/null https://localhost/nginx-health || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    depends_on:
+      - dummy-react-1
+      - dummy-react-2
+
+  dummy-react-1:
+    image: nginx:1.27-alpine
+    container_name: dummy-react-1
+    hostname: replica-1
+    volumes:
+      - ./dummy-app/index.html:/usr/share/nginx/html/index.html:ro
+      - ./dummy-app/nginx-spa.conf:/etc/nginx/conf.d/default.conf:ro
+
+  dummy-react-2:
+    image: nginx:1.27-alpine
+    container_name: dummy-react-2
+    hostname: replica-2
+    volumes:
+      - ./dummy-app/index.html:/usr/share/nginx/html/index.html:ro
+      - ./dummy-app/nginx-spa.conf:/etc/nginx/conf.d/default.conf:ro
