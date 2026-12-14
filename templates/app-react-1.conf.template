@@ -13,6 +13,7 @@ upstream react_app_1 {
     keepalive 32;
 }
 
+# --- 1. React App + Keycloak Proxy (app.react.local.com) ---
 server {
     listen 80;
     server_name ${DOMAIN};
@@ -57,5 +58,38 @@ server {
         limit_conn edge_conn ${CONN_LIMIT};
         proxy_pass http://react_app_1;
         include /etc/nginx/snippets/proxy-params.conf;
+    }
+}
+
+# --- 2. Liferay Portal & Headless PKCE Edge (liferay.react.local.com) ---
+server {
+    listen 80;
+    server_name ${LIFERAY_DOMAIN};
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${LIFERAY_DOMAIN};
+
+    ssl_certificate     /etc/nginx/certs/${DOMAIN}.pem;
+    ssl_certificate_key /etc/nginx/certs/${DOMAIN}-key.pem;
+    include /etc/nginx/snippets/ssl-params.conf;
+
+    client_max_body_size 100m;
+
+    location / {
+        limit_req zone=edge_req burst=${REQ_BURST} nodelay;
+        limit_conn edge_conn ${CONN_LIMIT};
+        proxy_pass http://${LIFERAY_UPSTREAM};
+        include /etc/nginx/snippets/proxy-params.conf;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Port  443;
+        proxy_set_header X-Request-ID      $request_id;
+        proxy_buffer_size          128k;
+        proxy_buffers              4 256k;
+        proxy_busy_buffers_size    256k;
     }
 }
